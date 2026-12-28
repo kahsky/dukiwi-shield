@@ -78,6 +78,13 @@ sudo dnf remove dukiwi-shield   # Fedora
 
 ## Features
 
+- **2.9.11: "It's me" works again for programs run from an AppImage** — since 2.7.9 an AppImage is approved by the
+  content of its program, so that the approval survives the next launch (new mount folder under `/tmp`). The service
+  could never read that content: a mounted AppImage is only readable by the account that mounted it, root included
+  (FUSE without `allow_other`), so the approval was refused and kDrive, kMeet and the like were reported, and
+  suspended, at every launch. The program is now identified and hashed by `stat` and `sha256sum` run under the account
+  that owns the mount (read from `/proc/self/mountinfo`), never as root, with a time limit
+  ([#3](https://github.com/kahsky/dukiwi-shield/issues/3)).
 - **2.9.10: the shield no longer reports its own Link Guard extension** — after a browser set-up, Link Guard
   (installed by the shield itself through the Edge, Chrome, Chromium, Brave and Firefox policies) came back as
   "New extension … sensitive permissions: read and change all sites, talk to a program on the computer" and was

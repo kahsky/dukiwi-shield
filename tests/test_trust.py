@@ -1,4 +1,5 @@
-"""Trust: Dukiwi applications recognised out of the box (2.7.7), AppImages approved by content (2.7.9)."""
+"""Trust: Dukiwi applications recognised out of the box (2.7.7), AppImages approved by content (2.7.9),
+also when only the account that mounted the AppImage can read it (2.9.11)."""
 import os
 import time
 import re
@@ -67,6 +68,44 @@ R.check("the same program from the next launch (new mount folder) is trusted; ot
         first in t and second in t and evil not in t, (first in t, second in t, evil in t))
 u = dm.handle({"cmd": "untrust_program", "exe": first}, os.getuid())
 R.check("removing it withdraws the trust for every launch", u.get("ok") and second not in dm.user_trusted())
+
+# ── mounted AppImage that root cannot read (FUSE without allow_other): read under the account of the mount ──
+info = os.path.join(base, "mountinfo")
+open(info, "w").write(
+    "36 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n"
+    "900 36 0:70 / /tmp/.mount_kMeet-AbCdEf ro,nosuid,nodev,relatime shared:500 - fuse.kMeet.AppImage kMeet.AppImage ro,user_id=1001,group_id=1002\n"
+    "901 36 0:71 / /tmp/.mount_my\\040app ro,nosuid,nodev - fuse.x x ro,user_id=1000,group_id=1000\n")
+got = [d.fuse_mount_owner(p, info) for p in ("/tmp/.mount_kMeet-AbCdEf/kMeet.bin", "/tmp/.mount_my app/AppRun",
+                                             "/tmp/.mount_kMeet-AbCdEfX/kMeet.bin", "/usr/bin/bash")]
+R.check("owner of a FUSE mount read from mountinfo (escaped spaces, no neighbour folder, nothing outside FUSE)",
+        got == [(1001, 1002), (1000, 1000), None, None], got)
+real_stat, real_owner = os.stat, d.fuse_mount_owner
+
+
+def closed_to_root(path, *a, **k):
+    if str(path).startswith(f"{base}/.mount_"):
+        raise PermissionError(13, "Permission denied", str(path))
+    return real_stat(path, *a, **k)
+
+
+d.TrustedPrograms._digests.clear()
+os.stat = closed_to_root
+try:
+    d.fuse_mount_owner = lambda p: None
+    r = dm.handle({"cmd": "trust_program", "exe": first, "comm": "kDrive", "admin_token": "tok"}, os.getuid())
+    R.check("unreadable program outside a FUSE mount: not approved", r.get("error") == "not_found", r)
+    d.fuse_mount_owner = lambda p: (0, 0)
+    R.check("never read as root through a mount owned by root", d.TrustedPrograms.digest(first) == "")
+    d.fuse_mount_owner = lambda p: (os.getuid(), os.getgid())
+    r = dm.handle({"cmd": "trust_program", "exe": first, "comm": "kDrive", "admin_token": "tok"}, os.getuid())
+    entry = (dm.state.get("trusted_programs") or [{}])[0]
+    t = dm.user_trusted()
+    R.check("AppImage closed to root: approved through its owner, same hash as a direct read, next launch trusted, other content not",
+            r.get("ok") and entry.get("sha256") == __import__("hashlib").sha256(b"kdrive v1").hexdigest()
+            and first in t and second in t and evil not in t, (r.get("ok"), entry, first in t, second in t, evil in t))
+finally:
+    os.stat, d.fuse_mount_owner = real_stat, real_owner
+dm.handle({"cmd": "untrust_program", "exe": first}, os.getuid())
 
 # ── at startup: old approvals of a vanished mount are removed ──
 state = {"trusted_programs": [{"exe": "/tmp/.mount_kDriveGONE00/usr/bin/kDrive", "comm": "kDrive"}, {"exe": "/home/x/.steam/steam", "comm": "steam"}]}

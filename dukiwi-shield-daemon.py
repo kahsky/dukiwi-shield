@@ -965,6 +965,44 @@ APPIMAGE_MOUNT_RE = re.compile(r"^/tmp/\.mount_[^/]+/")
 APPIMAGE_HASH_MAX = 512 << 20
 
 
+def fuse_mount_owner(path, mountinfo="/proc/self/mountinfo"):
+    """(uid, gid) of the account that mounted the FUSE file system holding `path`, None when it is not on one.
+    The kernel refuses such a mount to every other account, root included (no allow_other): an AppImage mounted by
+    its user cannot be read by the service."""
+    best = None
+    try:
+        with open(mountinfo, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                left, sep, right = line.partition(" - ")
+                lf, rf = left.split(), right.split()
+                if not sep or len(lf) < 5 or len(rf) < 3 or not rf[0].startswith("fuse"):
+                    continue
+                point = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), lf[4])
+                if path != point and not path.startswith(point.rstrip("/") + "/"):
+                    continue
+                opts = dict(o.partition("=")[::2] for o in rf[2].split(","))
+                if best is None or len(point) > best[0]:
+                    best = (len(point), int(opts["user_id"]), int(opts["group_id"]))
+    except (OSError, KeyError, ValueError):
+        return None
+    return best[1:] if best else None
+
+
+def run_as_owner(cmd, owner, timeout):
+    """Output of a read-only tool run under the account that owns a FUSE mount ("" on any failure). Never as root:
+    the content of such a mount is served by a program of that account, which could also never answer."""
+    uid, gid = owner
+    if uid == 0:
+        return ""
+    drop = {"user": uid, "group": gid, "extra_groups": []} if os.geteuid() == 0 else {}
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, cwd="/",
+                           env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, **drop)
+    except Exception:  # noqa: BLE001
+        return ""
+    return r.stdout if r.returncode == 0 else ""
+
+
 class TrustedPrograms:
     """Approved programs ("It's me"): by path, and by fingerprint for those from an AppImage. Used like
     a set of paths (`exe in trusted`)."""
@@ -978,22 +1016,44 @@ class TrustedPrograms:
 
     @classmethod
     def digest(cls, exe):
+        owner = None
         try:
             st = os.stat(exe)
-            if st.st_size > APPIMAGE_HASH_MAX:
+            ident = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+        except PermissionError:
+            # Mounted AppImage: only the account that mounted it may read it (2.9.11), so the file is identified
+            # and hashed by tools run under that account
+            owner = fuse_mount_owner(exe)
+            try:
+                ident = tuple(int(v) for v in run_as_owner(["stat", "-L", "-c", "%d %i %s %Y", "--", exe], owner, 10).split()) if owner else ()
+            except ValueError:
+                ident = ()
+            if len(ident) != 4:
                 return ""
-            key = (exe, st.st_ino, st.st_size, st.st_mtime_ns)
-            if key not in cls._digests:
-                if len(cls._digests) > 500:
-                    cls._digests.clear()
-                h = hashlib.sha256()
-                with open(exe, "rb") as f:
-                    for chunk in iter(lambda: f.read(1 << 20), b""):
-                        h.update(chunk)
-                cls._digests[key] = h.hexdigest()
-            return cls._digests[key]
         except OSError:
             return ""
+        if ident[2] > APPIMAGE_HASH_MAX:
+            return ""
+        key = (exe,) + ident
+        if key not in cls._digests:
+            if owner:
+                m = re.match(r"\\?([0-9a-f]{64})\s", run_as_owner(["sha256sum", "--", exe], owner, 120))
+                if not m:
+                    return ""
+                value = m.group(1)
+            else:
+                h = hashlib.sha256()
+                try:
+                    with open(exe, "rb") as f:
+                        for chunk in iter(lambda: f.read(1 << 20), b""):
+                            h.update(chunk)
+                except OSError:
+                    return ""
+                value = h.hexdigest()
+            if len(cls._digests) > 500:
+                cls._digests.clear()
+            cls._digests[key] = value
+        return cls._digests[key]
 
     def __contains__(self, exe):
         exe = normalize_exe(exe)

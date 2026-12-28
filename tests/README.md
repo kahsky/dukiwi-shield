@@ -9,7 +9,7 @@ include the tests that open windows.
 | `test_decoys.py` | Ransomware decoys: reproducible content, test instance leaves them alone, fingerprints kept while an eCryptfs home is unmounted, real tampering detected (2.7.5) |
 | `test_usb_and_preload.py` | UTF-8 mount options for FAT/ISO, scan of non-UTF-8 file names (needs clamd), LD_PRELOAD approval tied to the library file (2.7.6) |
 | `test_alerts.py` | "It's OK" on red alerts, honeypot: ignored device → information, intrusion attempt → red (2.7.7) |
-| `test_trust.py` | Dukiwi applications trusted out of the box (2.7.7), AppImage trusted by content across launches (2.7.9) |
+| `test_trust.py` | Dukiwi applications trusted out of the box (2.7.7), AppImage trusted by content across launches (2.7.9), also when the mount is closed to root (2.9.11) |
 | `test_bursts.py` | File-write bursts: early identification, package-manager parent (needs rpm), application folders, learned habits (2.7.8) |
 | `test_score.py` | Backups and snapshots in the score even with the reminder ignored, protected folders, learned habits via the service (2.7.8) |
 | `test_telemetry.py` | Path anonymisation (2.7.9), report right after an update (2.7.10), open integrity warnings (2.9.6), server endpoint `../repo/api/telemetry.php` (needs php) |
