@@ -34,10 +34,33 @@ openssl rsa -in "$KEY" -pubout -outform DER -out "$PUB_DER" 2>/dev/null
 PUB_B64="$(base64 -w0 "$PUB_DER")"
 CHROME_ID="$(sha256sum "$PUB_DER" | head -c 32 | tr '0-9a-f' 'a-p')"
 
-# ── PNG icons: green shield with a check mark (PIL), at the manifest sizes ──
+# ── PNG icons: the application's green shield (icons/shield-green.svg) at the manifest sizes ──
+# Rendered with librsvg (the shield fills the square: the SVG keeps a margin that makes a 16 px icon too small);
+# without librsvg, a plain shield drawn with PIL.
 mkdir -p "$TMP/icons"
-python3 - "$TMP/icons" <<'PY'
+python3 - "$TMP/icons" "$SCRIPT_DIR/icons/shield-green.svg" <<'PY'
 import sys
+out, svg = sys.argv[1:3]
+BOX = (9.0, 1.0, 54.0, 68.0)                     # x, y, width, height of the shield (shadow included) in the 72×72 drawing
+try:
+    import cairo
+    import gi
+    gi.require_version("Rsvg", "2.0")
+    from gi.repository import Rsvg
+    handle = Rsvg.Handle.new_from_file(svg)
+    for s in (16, 32, 48, 128):
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
+        ctx = cairo.Context(surface)
+        k = s / max(BOX[2], BOX[3])
+        ctx.translate((s - BOX[2] * k) / 2 - BOX[0] * k, (s - BOX[3] * k) / 2 - BOX[1] * k)
+        ctx.scale(k, k)
+        rect = Rsvg.Rectangle()
+        rect.x, rect.y, rect.width, rect.height = 0, 0, 72, 72
+        handle.render_document(ctx, rect)
+        surface.write_to_png(f"{out}/{s}.png")
+    sys.exit(0)
+except Exception as e:  # noqa: BLE001
+    print(f"  icons: librsvg unavailable ({e}), plain shield drawn instead (sudo apt install gir1.2-rsvg-2.0)", file=sys.stderr)
 from PIL import Image, ImageDraw
 out = sys.argv[1]
 for s in (16, 32, 48, 128):
