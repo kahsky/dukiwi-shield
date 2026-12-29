@@ -78,6 +78,11 @@ sudo dnf remove dukiwi-shield   # Fedora
 
 ## Features
 
+- **2.9.12: no more "keyboard read by systemd-logind" after a system update** — `systemd-logind` (sessions, power
+  keys) reads the keyboard on every desktop and is a known reader, but an update of systemd, or an upgrade to a new
+  release (Linux Mint 27), replaces its file while it keeps running: until the next reboot the running copy shows as
+  "deleted" and was reported in red as a keyboard spy. A known reader whose file was put back at the same system
+  place by root is recognized again; a deleted file that did not come back is still reported.
 - **2.9.11: "It's me" works again for programs run from an AppImage** — since 2.7.9 an AppImage is approved by the
   content of its program, so that the approval survives the next launch (new mount folder under `/tmp`). The service
   could never read that content: a mounted AppImage is only readable by the account that mounted it, root included

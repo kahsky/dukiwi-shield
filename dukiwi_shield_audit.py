@@ -83,6 +83,31 @@ def keyboard_devices():
     return out
 
 
+def replaced_by_update(path):
+    """Program file put back at the same place by a package update: present, owned by root, in a folder of root, and
+    writable by nobody else. The process started before the update shows "<path> (deleted)" until it restarts."""
+    try:
+        for p in (path, os.path.dirname(path)):
+            st = os.stat(p)
+            if st.st_uid != 0 or st.st_mode & 0o022:
+                return False
+        return os.path.isfile(path)
+    except OSError:
+        return False
+
+
+def known_reader(comm, exe):
+    """Legitimate keyboard reader (INPUT_READERS) run from a system location. Also when its file was replaced by an
+    update while it runs (2.9.12): systemd-logind is not restarted by a systemd update or a release upgrade, and
+    was reported as a keyboard spy until the next reboot."""
+    if comm not in INPUT_READERS:
+        return False
+    clean = exe.replace(" (deleted)", "")
+    if not clean.startswith(SYSTEM_EXE_PREFIXES):
+        return False
+    return not exe.endswith(" (deleted)") or replaced_by_update(clean)
+
+
 def keyboard_readers(self_pid=None):
     """[{pid, comm, exe, cmdline, uid, device, reason}] of the programs that have a keyboard open, or that look like an
     X11 keystroke logger, without being a known legitimate reader."""
@@ -121,7 +146,7 @@ def keyboard_readers(self_pid=None):
             continue
         clean = exe.replace(" (deleted)", "")
         trusted_place = clean.startswith(SYSTEM_EXE_PREFIXES) and not exe.endswith(" (deleted)")
-        if device and comm in INPUT_READERS and trusted_place:
+        if device and known_reader(comm, exe):
             continue
         try:
             uid = os.stat(f"/proc/{pid}").st_uid
