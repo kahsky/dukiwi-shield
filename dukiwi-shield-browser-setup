@@ -98,7 +98,10 @@ def install():
             p = os.path.join(d, NAME + ".json")
             write_json(p, chrome)
             written.add(p)
-        policy = {"ExtensionSettings": {info["chrome_id"]: {"installation_mode": "normal_installed", "update_url": info.get("update_url", "")}},
+        # override_update_url: without it the browser only uses the policy address for the first installation, then
+        # the address written in the extension (the store's when there is none): the extension was never updated
+        policy = {"ExtensionSettings": {info["chrome_id"]: {"installation_mode": "normal_installed", "update_url": info.get("update_url", ""),
+                                                            "override_update_url": True}},
                   "NativeMessagingAllowlist": [NAME]}
         for d in CHROME_POLICY_DIRS:
             p = os.path.join(d, "dukiwi-shield.json")

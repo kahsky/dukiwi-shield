@@ -83,10 +83,10 @@ build_dir() {   # nom, manifeste, dossiers source…
     cp -r "$SCRIPT_DIR/extensions/common/_locales" "$dir/"
     for src in "$@"; do cp -r "$SCRIPT_DIR/extensions/$src"/. "$dir/"; done
     cp "$TMP/icons/"*.png "$dir/icons/"
-    python3 - "$SCRIPT_DIR/extensions/manifests/$manifest" "$dir/manifest.json" "$VERSION" "$PUB_B64" <<'PY'
+    python3 - "$SCRIPT_DIR/extensions/manifests/$manifest" "$dir/manifest.json" "$VERSION" "$PUB_B64" "$UPDATE_URL" <<'PY'
 import json, sys
-src, dst, version, key = sys.argv[1:5]
-text = open(src, encoding="utf-8").read().replace("__VERSION__", version).replace("__KEY__", key)
+src, dst, version, key, update_url = sys.argv[1:6]
+text = open(src, encoding="utf-8").read().replace("__VERSION__", version).replace("__KEY__", key).replace("__UPDATE_URL__", update_url)
 m = json.loads(text)
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(m, f, indent=2, ensure_ascii=False)

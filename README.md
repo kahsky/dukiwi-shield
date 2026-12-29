@@ -78,6 +78,12 @@ sudo dnf remove dukiwi-shield   # Fedora
 
 ## Features
 
+- **2.9.13: Link Guard is updated again in Chrome, Chromium, Edge and Brave** — the extension installed by the shield
+  stayed at the version of its first installation (2.9.0 on computers set up then): these browsers only use the
+  address given by the policy for that first installation, then the one written in the extension, which had none.
+  The policy now says that the Dukiwi repository is also the update address (`override_update_url`), and the
+  extension names it itself. The browser picks the new version up at its next extension check (a few hours at most,
+  or "Update" in developer mode on its extensions page).
 - **2.9.12: no more "keyboard read by systemd-logind" after a system update** — `systemd-logind` (sessions, power
   keys) reads the keyboard on every desktop and is a known reader, but an update of systemd, or an upgrade to a new
   release (Linux Mint 27), replaces its file while it keeps running: until the next reboot the running copy shows as

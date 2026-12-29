@@ -25,6 +25,7 @@ include the tests that open windows.
 | `test_own_extension.py` | The shield's own Link Guard / E-mail Protection extensions: recognized by id in Chromium and Firefox profiles, no alert, not counted outside the store; unpacked copy of the id and temporary add-on still reported; ids from `manifest-info.json` (2.9.10) |
 | `test_urlguard_brands.py` | Link Guard: admin area of one's own site and everyday words are not brand imitations, real imitations still caught (2.9.9) |
 | `test_keyboard_readers.py` | Keyboard spies: a known reader (systemd-logind) whose file was replaced by an update is not reported; file not put back, home folder, unknown program still are (2.9.12) |
+| `test_extension_update.py` | Link Guard in Chromium browsers: the policy makes the repository the update address too (`override_update_url`), the extension names it itself (2.9.13) |
 
 `_harness.py` holds the shared pieces: `isolate()` / `load()` to import the code under test with private state
 folders, `TestDaemon` to run the service in test mode on a given starting state and talk to it, `Results` for the
